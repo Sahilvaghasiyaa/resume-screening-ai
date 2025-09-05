@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Screening AI</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 40px 20px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(20px);
+        }
+
+        .header h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #667eea, #764ba2, #f093fb);
+            background-size: 300% 300%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+            animation: gradientShift 4s ease-in-out infinite alternate;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 100% 50%; }
+        }
+
+        .header p {
+            font-size: 1.2rem;
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        .mode-selection {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+
+        .mode-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.4s ease;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            border: 2px solid transparent;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .mode-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .mode-card:hover::before {
+            left: 100%;
+        }
+
+        .mode-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+            border-color: #667eea;
+        }
+
+        .mode-card.selected {
+            border-color: #667eea;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+        }
+
+        .mode-card h3 {
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .mode-card p {
+            color: #666;
+            margin-bottom: 20px;
+        }
+
+        .mode-card ul {
+            text-align: left;
+            color: #666;
+        }
+
+        .main-content {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 24px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(20px);
+            margin-bottom: 30px;
+        }
+
+        .form-section {
+            margin-bottom: 30px;
+        }
+
+        .form-section h3 {
+            margin-bottom: 20px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #555;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 12px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .file-upload {
+            border: 2px dashed #667eea;
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        .file-upload:hover {
+            background: rgba(102, 126, 234, 0.1);
+            transform: translateY(-3px);
+        }
+
+        .file-upload.dragover {
+            border-color: #764ba2;
+            background: rgba(118, 75, 162, 0.1);
+        }
+
+        .file-upload input[type="file"] {
+            display: none;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 30px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:active {
+            transform: translateY(-1px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-secondary {
+            background: #f8f9fa;
+            color: #333;
+            border: 2px solid #e1e5e9;
+        }
+
+        .btn-secondary:hover {
+            background: #e9ecef;
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary:active {
+            transform: translateY(0px);
+        }
+
+        /* Button loading animation */
+        .btn-loading {
+            position: relative;
+            color: transparent !important;
+            pointer-events: none;
+        }
+
+        .btn-loading::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            top: 50%;
+            left: 50%;
+            margin-left: -10px;
+            margin-top: -10px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top: 2px solid white;
+            border-radius: 50%;
+            animation: buttonSpin 0.8s linear infinite;
+        }
+
+        .btn-secondary.btn-loading::after {
+            border: 2px solid rgba(0, 0, 0, 0.1);
+            border-top: 2px solid #333;
+        }
+
+        @keyframes buttonSpin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Button success animation */
+        .btn-success {
+            background: linear-gradient(135deg, #10b981, #059669) !important;
+            animation: buttonPulseSuccess 0.6s ease-out;
+        }
+
+        @keyframes buttonPulseSuccess {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        /* Button error animation */
+        .btn-error {
+            background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+            animation: buttonShake 0.6s ease-out;
+        }
+
+        @keyframes buttonShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        /* Button pulse animation */
+        @keyframes buttonPulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .btn-pulse {
+            animation: buttonPulse 0.3s ease-out;
+        }
+
+        .results-section {
+            margin-top: 40px;
+        }
+
+        .result-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+            border-left: 5px solid #667eea;
+            transition: all 0.3s ease;
+            animation: slideInUp 0.6s ease-out;
+        }
+
+        .result-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.12);
+        }
+
+        @keyframes slideInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .score-container {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .score-circle {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 20px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: white;
+            position: relative;
+        }
+
+        .score-excellent { background: linear-gradient(135deg, #10b981, #059669); }
+        .score-good { background: linear-gradient(135deg, #f59e0b, #d97706); }
+        .score-fair { background: linear-gradient(135deg, #ef4444, #dc2626); }
+
+        .skill-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            margin: 4px;
+            transition: all 0.3s ease;
+        }
+
+        .skill-badge:hover {
+            transform: scale(1.05);
+        }
+
+        .skill-badge.missing {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e1e5e9;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 4px;
+            transition: width 1s ease;
+        }
+
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #e1e5e9;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+        }
+
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .chart-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 16px;
+            padding: 20px;
+            margin: 20px 0;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .alert {
+            padding: 15px 20px;
+            border-radius: 12px;
+            margin: 15px 0;
+            font-weight: 500;
+        }
+
+        .alert-success {
+            background: rgba(16, 185, 129, 0.1);
+            color: #059669;
+            border-left: 4px solid #10b981;
+        }
+
+        .alert-error {
+            background: rgba(239, 68, 68, 0.1);
+            color: #c92424;
+            border-left: 4px solid #ef4444;
+        }
+
+        .alert-warning {
+            background: rgba(245, 158, 11, 0.1);
+            color: #d97706;
+            border-left: 4px solid #f59e0b;
+        }
+
+        @media (max-width: 768px) {
+            .mode-selection {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .main-content {
+                padding: 20px;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Resume Screening AI</h1>
+            <p>Advanced AI-powered resume analysis and candidate screening</p>
+            
+            <div id="apiKeySection">
+                <div class="form-group">
+                    <label for="apiKey">OpenAI API Key (Required)</label>
+                    <input type="password" id="apiKey" placeholder="Enter your OpenAI API key...">
+                </div>
+                <button class="btn btn-secondary" onclick="saveApiKey()">Save API Key</button>
+            </div>
+        </div>
+
+        <div id="modeSelection" class="mode-selection">
+            <div class="mode-card" onclick="selectMode('recruiter')">
+                <h3>👔 Recruiter Mode</h3>
+                <p>Upload multiple resumes and get scored & sorted results</p>
+                <ul>
+                    <li>Batch processing of multiple resumes</li>
+                    <li>Automated scoring and ranking</li>
+                    <li>Detailed comparison metrics</li>
+                    <li>Export-ready results</li>
+                </ul>
+            </div>
+            
+            <div class="mode-card" onclick="selectMode('candidate')">
+                <h3>👤 Candidate Mode</h3>
+                <p>Upload your resume and get personalized feedback</p>
+                <ul>
+                    <li>Detailed resume analysis</li>
+                    <li>Skill gap identification</li>
+                    <li>Improvement recommendations</li>
+                    <li>Resume optimization tips</li>
+                </ul>
+            </div>
+        </div>
+
+        <div id="mainInterface" class="main-content hidden">
+            <button class="btn btn-secondary" onclick="goBack()">← Back to Mode Selection</button>
+            
+            <div id="recruiterInterface" class="hidden">
+                <h2>👔 Recruiter Dashboard</h2>
+                
+                <div class="form-section">
+                    <h3>🎯 Job Requirements</h3>
+                    <div class="form-group">
+                        <label for="jobRole">Job Role/Title</label>
+                        <input type="text" id="jobRole" placeholder="e.g., Senior Python Developer">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="jobDesc">Job Description</label>
+                        <textarea id="jobDesc" rows="5" placeholder="Enter detailed job requirements, required skills, qualifications..."></textarea>
+                    </div>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                        <div class="form-group">
+                            <label for="roleLevel">Role Level</label>
+                            <select id="roleLevel">
+                                <option value="">Not specified</option>
+                                <option value="Internship">Internship</option>
+                                <option value="Entry Level">Entry Level</option>
+                                <option value="Associate">Associate</option>
+                                <option value="Senior">Senior</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="experienceLevel">Experience Required</label>
+                            <select id="experienceLevel">
+                                <option value="">Not specified</option>
+                                <option value="No experience">No experience</option>
+                                <option value="1 year">1 year</option>
+                                <option value="1-3 years">1-3 years</option>
+                                <option value="5+ years">5+ years</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-section">
+                    <h3>📎 Upload Resumes</h3>
+                    <div class="file-upload" onclick="document.getElementById('resumeFiles').click()">
+                        <input type="file" id="resumeFiles" multiple accept=".pdf,.png,.jpg,.jpeg" onchange="handleFileUpload(this, 'multiple')">
+                        <div>
+                            <p>📁 Click to upload or drag and drop</p>
+                            <p>Support: PDF, PNG, JPG, JPEG</p>
+                        </div>
+                    </div>
+                    <div id="uploadedFiles"></div>
+                </div>
+                
+                <button class="btn btn-primary" onclick="processResumes()" id="processBtn">
+                    🔍 Screen Resumes
+                </button>
+            </div>
+
+            <div id="candidateInterface" class="hidden">
+                <h2>👤 Candidate Dashboard</h2>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
+                    <div class="form-section">
+                        <h3>📎 Upload Your Resume</h3>
+                        <div class="file-upload" onclick="document.getElementById('singleResumeFile').click()">
+                            <input type="file" id="singleResumeFile" accept=".pdf,.png,.jpg,.jpeg" onchange="handleFileUpload(this, 'single')">
+                            <div>
+                                <p>📁 Click to upload your resume</p>
+                                <p>Support: PDF, PNG, JPG, JPEG</p>
+                            </div>
+                        </div>
+                        <div id="singleUploadedFile"></div>
+                    </div>
+                    
+                    <div class="form-section">
+                        <h3>🎯 Target Job</h3>
+                        <div class="form-group">
+                            <label for="candidateJobRole">Job Role/Title</label>
+                            <input type="text" id="candidateJobRole" placeholder="e.g., Data Scientist">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="candidateJobDesc">Job Description (Optional)</label>
+                            <textarea id="candidateJobDesc" rows="5" placeholder="Paste the job description here for better analysis..."></textarea>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="text-align: center; margin: 30px 0;">
+                    <button class="btn btn-primary" onclick="analyzeSingleResume()" id="analyzeBtn">
+                        🔍 Analyze My Resume
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="resultsSection" class="results-section hidden">
+            <div id="loadingIndicator" class="loading hidden">
+                <div class="spinner"></div>
+                <span>Processing resumes with AI...</span>
+            </div>
+            
+            <div id="results"></div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let currentMode = null;
+        let apiKey = localStorage.getItem('openai_api_key') || '';
+        let uploadedFiles = [];
+        let processedResults = [];
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            if (apiKey) {
+                document.getElementById('apiKey').value = apiKey;
+                showAlert('API key loaded from storage', 'success');
+            }
+            setupDragAndDrop();
+        });
+
+        // API Key management
+        function saveApiKey() {
+            const key = document.getElementById('apiKey').value.trim();
+            if (key) {
+                apiKey = key;
+                localStorage.setItem('openai_api_key', key);
+                showAlert('API key saved successfully!', 'success');
+            } else {
+                showAlert('Please enter a valid API key', 'error');
+            }
+        }
+
+        // Mode selection
+        function selectMode(mode) {
+            if (!apiKey) {
+                showAlert('Please save your OpenAI API key first', 'error');
+                return;
+            }
+            
+            currentMode = mode;
+            document.getElementById('modeSelection').classList.add('hidden');
+            document.getElementById('mainInterface').classList.remove('hidden');
+            
+            if (mode === 'recruiter') {
+                document.getElementById('recruiterInterface').classList.remove('hidden');
+                document.getElementById('candidateInterface').classList.add('hidden');
+            } else {
+                document.getElementById('candidateInterface').classList.remove('hidden');
+                document.getElementById('recruiterInterface').classList.add('hidden');
+            }
+        }
+
+        function goBack() {
+            currentMode = null;
+            uploadedFiles = [];
+            processedResults = [];
+            document.getElementById('modeSelection').classList.remove('hidden');
+            document.getElementById('mainInterface').classList.add('hidden');
+            document.getElementById('resultsSection').classList.add('hidden');
+            
+            // Clear form data
+            document.getElementById('jobRole').value = '';
+            document.getElementById('jobDesc').value = '';
+            document.getElementById('candidateJobRole').value = '';
+            document.getElementById('candidateJobDesc').value = '';
+            document.getElementById('uploadedFiles').innerHTML = '';
+            document.getElementById('singleUploadedFile').innerHTML = '';
+            document.getElementById('results').innerHTML = '';
+        }
+
+        // File upload handling
+        function setupDragAndDrop() {
+            const uploadAreas = document.querySelectorAll('.file-upload');
+            uploadAreas.forEach(area => {
+                area.addEventListener('dragover', function(e) {
+                    e.preventDefault();
+                    this.classList.add('dragover');
+                });
+                
+                area.addEventListener('dragleave', function(e) {
+                    e.preventDefault();
+                    this.classList.remove('dragover');
+                });
+                
+                area.addEventListener('drop', function(e) {
+                    e.preventDefault();
+                    this.classList.remove('dragover');
+                    const files = e.dataTransfer.files;
+                    if (files.length > 0) {
+                        const isMultiple = this.querySelector('input').id === 'resumeFiles';
+                        handleFileUpload({files}, isMultiple ? 'multiple' : 'single');
+                    }
+                });
+            });
+        }
+
+        function handleFileUpload(input, type) {
+            const files = Array.from(input.files);
+            const targetContainer = type === 'multiple' ? 'uploadedFiles' : 'singleUploadedFile';
+            
+            if (type === 'multiple') {
+                uploadedFiles = [...uploadedFiles, ...files];
+                displayUploadedFiles(uploadedFiles, targetContainer);
+            } else {
+                uploadedFiles = [files[0]];
+                displayUploadedFiles([files[0]], targetContainer);
+            }
+        }
+
+        function displayUploadedFiles(files, containerId) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            
+            files.forEach((file, index) => {
+                const fileDiv = document.createElement('div');
+                fileDiv.className = 'alert alert-success';
+                fileDiv.innerHTML = `
+                    <strong>${file.name}</strong> (${(file.size / 1024).toFixed(1)} KB)
+                    <button style="float: right; background: none; border: none; color: #059669; cursor: pointer;" onclick="removeFile(${index})">✕</button>
+                `;
+                container.appendChild(fileDiv);
+            });
+        }
+
+        function removeFile(index) {
+            uploadedFiles.splice(index, 1);
+            const containerId = currentMode === 'recruiter' ? 'uploadedFiles' : 'singleUploadedFile';
+            displayUploadedFiles(uploadedFiles, containerId);
+        }
+
+        // Text extraction functions
+        async function extractTextFromPDF(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = async function(e) {
+                    try {
+                        const typedArray = new Uint8Array(e.target.result);
+                        const pdf = await pdfjsLib.getDocument(typedArray).promise;
+                        let text = '';
+                        
+                        for (let i = 1; i <= pdf.numPages; i++) {
+                            const page = await pdf.getPage(i);
+                            const content = await page.getTextContent();
+                            const pageText = content.items.map(item => item.str).join(' ');
+                            text += pageText + ' ';
+                        }
+                        
+                        resolve(text.trim());
+                    } catch (error) {
+                        reject(error);
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        async function extractTextFromImage(file) {
+            return new Promise((resolve, reject) => {
+                Tesseract.recognize(file, 'eng', {
+                    logger: m => console.log(m)
+                }).then(({ data: { text } }) => {
+                    resolve(text);
+                }).catch(reject);
+            });
+        }
+
+        async function extractTextFromFile(file) {
+            const fileType = file.type;
+            
+            if (fileType === 'application/pdf') {
+                return await extractTextFromPDF(file);
+            } else if (fileType.startsWith('image/')) {
+                return await extractTextFromImage(file);
+            } else {
+                throw new Error('Unsupported file type');
+            }
+        }
+
+        // OpenAI API functions
+        async function callOpenAI(systemPrompt, userPrompt, maxTokens = 1500) {
+            try {
+                const response = await fetch('https://api.openai.com/v1/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: 'gpt-4',
+                        messages: [
+                            { role: 'system', content: systemPrompt },
+                            { role: 'user', content: userPrompt }
+                        ],
+                        max_tokens: maxTokens,
+                        temperature: 0.3
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`OpenAI API error: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                return data.choices[0].message.content.trim();
+            } catch (error) {
+                console.error('OpenAI API error:', error);
+                throw error;
+            }
+        }
+
+        function parseJSONResponse(text) {
+            try {
+                return JSON.parse(text);
+            } catch (e) {
+                // Try to extract JSON from markdown code blocks
+                const jsonMatch = text.match(/```json\n?(.*?)\n?```/s);
+                if (jsonMatch) {
+                    try {
+                        return JSON.parse(jsonMatch[1]);
+                    } catch (e2) {
+                        console.error('JSON parsing error:', e2);
+                    }
+                }
+                
+                // Try to extract JSON object
+                const objMatch = text.match(/\{.*\}/s);
+                if (objMatch) {
+                    try {
+                        return JSON.parse(objMatch[0]);
+                    } catch (e3) {
+                        console.error('JSON parsing error:', e3);
+                    }
+                }
+                
+                return null;
+            }
+        }
+
+        // Scoring algorithm
+        function calculateScore(candidateData, jobRole, jobDesc) {
+            let score = 0;
+            
+            // Required skills coverage (45 points)
+            const requiredSkills = candidateData.required_skill_evidence || {};
+            if (Object.keys(requiredSkills).length > 0) {
+                const presentSkills = Object.values(requiredSkills).filter(skill => skill.present).length;
+                const totalSkills = Object.keys(requiredSkills).length;
+                const coverage = presentSkills / totalSkills;
+                
+                const lastRelevant = candidateData.last_relevant_use_years_ago || 0;
+                const recencyFactor = Math.min(1, 0.7 + 0.3 * Math.exp(-0.15 * Math.min(lastRelevant, 8)));
+                
+                score += 45 * coverage * recencyFactor;
+            }
+            
+            // Experience alignment (18 points)
+            const years = candidateData.inferred_years_experience_total || 0;
+            if (years >= 5) score += 18;
+            else if (years >= 2) score += 12;
+            else if (years >= 1) score += 8;
+            
+            // Education (6 points)
+            const educationMap = {
+                'PhD': 6,
+                'Masters': 5.1,
+                'Bachelors': 4.2,
+                'Diploma': 3,
+                'None': 0
+            };
+            const education = candidateData.education_level || 'None';
+            score += educationMap[education] || 0;
+            
+            // Domain relevance (6 points)
+            const domainKeywords = candidateData.domain_keywords || [];
+            if (domainKeywords.length > 0) {
+                score += Math.min(6, domainKeywords.length * 1.5);
+            }
+            
+            // Preferred skills (8 points)
+            const preferredSkills = candidateData.preferred_skill_evidence || {};
+            if (Object.keys(preferredSkills).length > 0) {
+                const presentPreferred = Object.values(preferredSkills).filter(skill => skill.present).length;
+                const totalPreferred = Object.keys(preferredSkills).length;
+                score += 8 * (presentPreferred / totalPreferred);
+            }
+            
+            // Certifications (3 points)
+            const certs = candidateData.certifications || [];
+            score += Math.min(3, certs.length * 1.5);
+            
+            // Stability factors (4 points total)
+            const avgTenure = candidateData.avg_tenure_months || 0;
+            score += 2 * Math.min(1, avgTenure / 18);
+            
+            const largestGap = candidateData.largest_gap_months || 0;
+            if (largestGap <= 6) {
+                score += 2;
+            } else if (largestGap <= 24) {
+                score += 2 * Math.max(0, 1 - Math.max(0, largestGap - 6) / 18);
+            }
+            
+            // Seniority match (10 points)
+            const parsedLevel = candidateData.parsed_role_level || 'Entry Level';
+            const levelScores = {
+                'Internship': 2,
+                'Entry Level': 5,
+                'Associate': 8,
+                'Senior': 10
+            };
+            score += levelScores[parsedLevel] || 5;
+            
+            return Math.min(100, Math.max(0, Math.round(score)));
+        }
+
+        // Prompt generation
+        function generatePrompts(resumeTexts, jobRole, jobDesc, roleLevel, experienceLevel, isSingle = true) {
+            const systemPrompt = `You are an expert HR recruiter. Extract structured facts from resumes and compare them to: (a) Job Role, (b) Job Description, and (c) optional filters: Role Level {Internship, Entry Level, Associate, Senior} and Experience Range {No experience, 1 year, 1–3 years, 5+ years}. Do not compute scores. Extract only what is needed for a deterministic backend scoring function and provide a concise justification grounded in the resume text. Return strict JSON with: candidate_id (or "Single"), parsed_role_level (from resume), inferred_years_experience_total, years_experience_by_skill (object), resume_skills (list), required_skill_evidence (object: skill → {present:boolean, evidence_snippet:string, last_used_years_ago:number|null}), preferred_skill_evidence (same shape), titles_history (list of {title,start_ym,end_ym,months,employment_type}), largest_gap_months, avg_tenure_months, domain_keywords (industry/tech domain terms found), education_level (PhD/Masters/Bachelors/Diploma/None), education_field, certifications (list), projects (list of {name,keywords,evidence_snippet}), last_relevant_use_years_ago (min across required skills), and justification (2–4 lines, resume-specific, no scores). If a field is unknown, use null or an empty list—never invent information, in matched skills and missing skills you have to put according to job role not randomb.`;
+            
+            let userPrompt;
+            if (isSingle) {
+                userPrompt = `Evaluate one resume against the job details and optional filters.
+Job Role: ${jobRole}
+Job Description: ${jobDesc}
+Role Level Filter (optional): ${roleLevel || 'Not specified'}
+Experience Filter (optional): ${experienceLevel || 'Not specified'}
+Resume: ${resumeTexts[0]}
+Return the JSON specified by the system prompt—do not compute scores; include a concise, evidence-based justification.`;
+            } else {
+                let resumeSection = '';
+                resumeTexts.forEach((text, index) => {
+                    resumeSection += `Resume ${index + 1} (candidate_id: "R${index + 1}"): ${text}\n`;
+                });
+                
+                userPrompt = `Evaluate multiple resumes against the job details and optional filters and output a JSON array (one object per resume) using the schema defined in the system prompt—do not compute scores.
+Job Role: ${jobRole}
+Job Description: ${jobDesc}
+Role Level Filter (optional): ${roleLevel || 'Not specified'}
+Experience Filter (optional): ${experienceLevel || 'Not specified'}
+Resumes:
+${resumeSection}`;
+            }
+            
+            return { systemPrompt, userPrompt };
+        }
+
+        // Button animation functions
+        function animateButton(button, state) {
+            // Remove any existing animation classes
+            button.classList.remove('btn-loading', 'btn-success', 'btn-error', 'btn-pulse');
+            
+            switch(state) {
+                case 'loading':
+                    button.classList.add('btn-loading');
+                    break;
+                case 'success':
+                    button.classList.add('btn-success');
+                    setTimeout(() => button.classList.remove('btn-success'), 600);
+                    break;
+                case 'error':
+                    button.classList.add('btn-error');
+                    setTimeout(() => button.classList.remove('btn-error'), 600);
+                    break;
+                case 'pulse':
+                    button.classList.add('btn-pulse');
+                    setTimeout(() => button.classList.remove('btn-pulse'), 300);
+                    break;
+            }
+        }
+
+        // Process multiple resumes (Recruiter mode)
+        async function processResumes() {
+            const jobRole = document.getElementById('jobRole').value.trim();
+            const jobDesc = document.getElementById('jobDesc').value.trim();
+            const roleLevel = document.getElementById('roleLevel').value;
+            const experienceLevel = document.getElementById('experienceLevel').value;
+            const processBtn = document.getElementById('processBtn');
+            
+            if (!jobRole) {
+                showAlert('Please enter a job role', 'error');
+                animateButton(processBtn, 'error');
+                return;
+            }
+            
+            if (uploadedFiles.length === 0) {
+                showAlert('Please upload at least one resume', 'error');
+                animateButton(processBtn, 'error');
+                return;
+            }
+            
+            // Show button loading animation
+            animateButton(processBtn, 'loading');
+            
+            // Show loading
+            showLoading('Processing resumes...');
+            
+            try {
+                // Extract text from all files
+                showLoading('Extracting text from resumes...');
+                const resumeTexts = [];
+                
+                for (let i = 0; i < uploadedFiles.length; i++) {
+                    showLoading(`Processing ${uploadedFiles[i].name} (${i + 1}/${uploadedFiles.length})`);
+                    try {
+                        const text = await extractTextFromFile(uploadedFiles[i]);
+                        if (text.trim()) {
+                            resumeTexts.push(text);
+                        } else {
+                            showAlert(`Could not extract text from ${uploadedFiles[i].name}`, 'warning');
+                        }
+                    } catch (error) {
+                        showAlert(`Error processing ${uploadedFiles[i].name}: ${error.message}`, 'warning');
+                    }
+                }
+                
+                if (resumeTexts.length === 0) {
+                    throw new Error('No valid resumes found');
+                }
+                
+                // Call OpenAI API
+                showLoading('Analyzing resumes with AI...');
+                const { systemPrompt, userPrompt } = generatePrompts(
+                    resumeTexts, jobRole, jobDesc, roleLevel, experienceLevel, false
+                );
+                
+                const response = await callOpenAI(systemPrompt, userPrompt, 3000);
+                const candidateData = parseJSONResponse(response);
+                
+                if (!candidateData) {
+                    throw new Error('Failed to parse AI response');
+                }
+                
+                // Calculate scores
+                showLoading('Calculating scores...');
+                const results = [];
+                const dataArray = Array.isArray(candidateData) ? candidateData : [candidateData];
+                
+                dataArray.forEach((data, index) => {
+                    if (data && index < uploadedFiles.length) {
+                        const score = calculateScore(data, jobRole, jobDesc);
+                        
+                        const matchedSkills = data.resume_skills || [];
+                        const missingSkills = [];
+                        
+                        Object.entries(data.required_skill_evidence || {}).forEach(([skill, evidence]) => {
+                            if (!evidence.present) {
+                                missingSkills.push(skill);
+                            }
+                        });
+                        
+                        results.push({
+                            filename: uploadedFiles[index].name,
+                            score: score,
+                            matchedSkills: matchedSkills.slice(0, 10),
+                            missingSkills: missingSkills.slice(0, 10),
+                            justification: data.justification || 'No specific analysis available.',
+                            rawData: data
+                        });
+                    }
+                });
+                
+                // Sort by score
+                results.sort((a, b) => b.score - a.score);
+                
+                processedResults = results;
+                displayRecruiterResults(results);
+                
+            } catch (error) {
+                console.error('Processing error:', error);
+                showAlert(`Error processing resumes: ${error.message}`, 'error');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        // Process single resume (Candidate mode)
+        async function analyzeSingleResume() {
+            const jobRole = document.getElementById('candidateJobRole').value.trim();
+            const jobDesc = document.getElementById('candidateJobDesc').value.trim();
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            
+            if (!jobRole) {
+                showAlert('Please enter a job role', 'error');
+                animateButton(analyzeBtn, 'error');
+                return;
+            }
+            
+            if (uploadedFiles.length === 0) {
+                showAlert('Please upload your resume', 'error');
+                animateButton(analyzeBtn, 'error');
+                return;
+            }
+            
+            // Show button loading animation
+            animateButton(analyzeBtn, 'loading');
+            
+            showLoading('Analyzing your resume...');
+            
+            try {
+                // Extract text
+                showLoading('Extracting text from your resume...');
+                const resumeText = await extractTextFromFile(uploadedFiles[0]);
+                
+                if (!resumeText.trim()) {
+                    throw new Error('Could not extract text from your resume');
+                }
+                
+                // Call OpenAI API
+                showLoading('Analyzing with AI...');
+                const { systemPrompt, userPrompt } = generatePrompts(
+                    [resumeText], jobRole, jobDesc, null, null, true
+                );
+                
+                const response = await callOpenAI(systemPrompt, userPrompt);
+                const candidateData = parseJSONResponse(response);
+                
+                if (!candidateData) {
+                    throw new Error('Failed to parse AI response');
+                }
+                
+                // Calculate score
+                const score = calculateScore(candidateData, jobRole, jobDesc);
+                
+                const matchedSkills = candidateData.resume_skills || [];
+                const missingSkills = [];
+                
+                Object.entries(candidateData.required_skill_evidence || {}).forEach(([skill, evidence]) => {
+                    if (!evidence.present) {
+                        missingSkills.push(skill);
+                    }
+                });
+                
+                const result = {
+                    filename: uploadedFiles[0].name,
+                    score: score,
+                    matchedSkills: matchedSkills,
+                    missingSkills: missingSkills,
+                    justification: candidateData.justification || 'No specific analysis available.',
+                    rawData: candidateData
+                };
+                
+                displayCandidateResult(result);
+                
+            } catch (error) {
+                console.error('Analysis error:', error);
+                showAlert(`Error analyzing resume: ${error.message}`, 'error');
+            } finally {
+                hideLoading();
+                // Reset button animation after completion
+                animateButton(analyzeBtn, 'pulse');
+            }
+        }
+
+        // Display functions
+        function displayRecruiterResults(results) {
+            if (results.length === 0) {
+                showAlert('No results to display', 'warning');
+                return;
+            }
+            
+            document.getElementById('resultsSection').classList.remove('hidden');
+            const resultsContainer = document.getElementById('results');
+            
+            // Statistics
+            const avgScore = results.reduce((sum, r) => sum + r.score, 0) / results.length;
+            const topScore = Math.max(...results.map(r => r.score));
+            const qualifiedCount = results.filter(r => r.score >= 70).length;
+            
+            resultsContainer.innerHTML = `
+                <h2>📊 Screening Results</h2>
+                
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-number">${results.length}</div>
+                        <div>Total Resumes</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">${avgScore.toFixed(1)}</div>
+                        <div>Average Score</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">${topScore}</div>
+                        <div>Top Score</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-number">${qualifiedCount}</div>
+                        <div>Qualified (70+)</div>
+                    </div>
+                </div>
+                
+                <div class="chart-container">
+                    <canvas id="scoreChart" width="400" height="200"></canvas>
+                </div>
+                
+                <h3>🏆 Ranked Results</h3>
+            `;
+            
+            // Add individual results
+            results.forEach((result, index) => {
+                const resultCard = createResultCard(result, index + 1);
+                resultsContainer.appendChild(resultCard);
+            });
+            
+            // Create score distribution chart
+            createScoreChart(results.map(r => r.score));
+        }
+
+        function displayCandidateResult(result) {
+            document.getElementById('resultsSection').classList.remove('hidden');
+            const resultsContainer = document.getElementById('results');
+            
+            resultsContainer.innerHTML = `
+                <h2>📊 Your Resume Analysis</h2>
+            `;
+            
+            const resultCard = createResultCard(result, null, true);
+            resultsContainer.appendChild(resultCard);
+            
+            // Add improvement suggestions
+            if (result.score < 70) {
+                const improvementDiv = document.createElement('div');
+                improvementDiv.className = 'result-card';
+                improvementDiv.innerHTML = `
+                    <h3>💡 Improvement Suggestions</h3>
+                    <ul>
+                        <li><strong>Skill Enhancement:</strong> Focus on acquiring the missing skills identified above</li>
+                        <li><strong>Resume Optimization:</strong> Use more industry-specific keywords</li>
+                        <li><strong>Experience:</strong> Highlight relevant projects and achievements</li>
+                        <li><strong>Certifications:</strong> Consider obtaining relevant certifications</li>
+                        <li><strong>Quantify Results:</strong> Add specific metrics and achievements</li>
+                    </ul>
+                `;
+                resultsContainer.appendChild(improvementDiv);
+            }
+        }
+
+        function createResultCard(result, rank = null, isDetailed = false) {
+            const scoreClass = result.score >= 70 ? 'score-excellent' : result.score >= 50 ? 'score-good' : 'score-fair';
+            
+            const card = document.createElement('div');
+            card.className = 'result-card';
+            
+            const matchedBadges = result.matchedSkills.slice(0, 10).map(skill => 
+                `<span class="skill-badge">${skill}</span>`
+            ).join('');
+            
+            const missingBadges = result.missingSkills.slice(0, 10).map(skill => 
+                `<span class="skill-badge missing">${skill}</span>`
+            ).join('');
+            
+            card.innerHTML = `
+                <h3>${rank ? `#${rank} - ` : ''}📄 ${result.filename}</h3>
+                
+                <div class="score-container">
+                    <div class="score-circle ${scoreClass}">
+                        ${result.score}/100
+                    </div>
+                    <div style="flex: 1;">
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: ${result.score}%;"></div>
+                        </div>
+                        <p><strong>Overall Match Score</strong></p>
+                    </div>
+                </div>
+                
+                ${result.justification ? `
+                    <div class="alert alert-info">
+                        <strong>Analysis:</strong> ${result.justification}
+                    </div>
+                ` : ''}
+                
+                <div style="margin: 20px 0;">
+                    <h4 style="color: #059669; margin-bottom: 10px;">✅ Matched Skills:</h4>
+                    <div>${matchedBadges || '<em style="color: #666;">No matched skills found</em>'}</div>
+                </div>
+                
+                <div style="margin: 20px 0;">
+                    <h4 style="color: #dc2626; margin-bottom: 10px;">❌ Missing Skills:</h4>
+                    <div>${missingBadges || '<em style="color: #059669;">No missing skills!</em>'}</div>
+                </div>
+                
+                ${isDetailed ? `
+                    <div style="margin: 20px 0;">
+                        <h4>📈 Score Breakdown:</h4>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 10px;">
+                            <div>Skills Match: ${Math.round((result.matchedSkills.length / (result.matchedSkills.length + result.missingSkills.length || 1)) * 45)}%</div>
+                            <div>Experience: ${result.rawData?.inferred_years_experience_total || 0} years</div>
+                            <div>Education: ${result.rawData?.education_level || 'Not specified'}</div>
+                            <div>Certifications: ${result.rawData?.certifications?.length || 0}</div>
+                        </div>
+                    </div>
+                ` : ''}
+            `;
+            
+            return card;
+        }
+
+        function createScoreChart(scores) {
+            const ctx = document.getElementById('scoreChart');
+            if (!ctx) return;
+            
+            // Create histogram data
+            const bins = [0, 20, 40, 60, 80, 100];
+            const binLabels = ['0-20', '21-40', '41-60', '61-80', '81-100'];
+            const binCounts = [0, 0, 0, 0, 0];
+            
+            scores.forEach(score => {
+                if (score <= 20) binCounts[0]++;
+                else if (score <= 40) binCounts[1]++;
+                else if (score <= 60) binCounts[2]++;
+                else if (score <= 80) binCounts[3]++;
+                else binCounts[4]++;
+            });
+            
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: binLabels,
+                    datasets: [{
+                        label: 'Number of Resumes',
+                        data: binCounts,
+                        backgroundColor: [
+                            'rgba(239, 68, 68, 0.7)',
+                            'rgba(245, 158, 11, 0.7)',
+                            'rgba(245, 158, 11, 0.7)',
+                            'rgba(16, 185, 129, 0.7)',
+                            'rgba(16, 185, 129, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgb(239, 68, 68)',
+                            'rgb(245, 158, 11)',
+                            'rgb(245, 158, 11)',
+                            'rgb(16, 185, 129)',
+                            'rgb(16, 185, 129)'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Score Distribution'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Utility functions
+        function showAlert(message, type = 'info') {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type}`;
+            alertDiv.textContent = message;
+            
+            document.body.appendChild(alertDiv);
+            
+            setTimeout(() => {
+                if (alertDiv.parentNode) {
+                    alertDiv.parentNode.removeChild(alertDiv);
+                }
+            }, 5000);
+        }
+
+        function showLoading(message) {
+            const loadingDiv = document.getElementById('loadingIndicator');
+            loadingDiv.classList.remove('hidden');
+            loadingDiv.querySelector('span').textContent = message;
+            document.getElementById('resultsSection').classList.remove('hidden');
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingIndicator').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
